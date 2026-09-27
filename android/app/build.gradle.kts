@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,6 +14,15 @@ val configuredApiBaseUrl = providers.gradleProperty("API_BASE_URL")
     .trim()
     .let { if (it.endsWith('/')) it else "$it/" }
 
+val localProperties = Properties().apply {
+    rootProject.file("local.properties")
+        .takeIf { it.isFile }
+        ?.inputStream()
+        ?.use(::load)
+}
+val configuredMapsApiKey = providers.gradleProperty("MAPS_API_KEY").orNull
+    ?: localProperties.getProperty("MAPS_API_KEY").orEmpty()
+
 android {
     namespace = "com.smartsolar.microgrid"
     compileSdk = 35
@@ -24,6 +35,8 @@ android {
         versionName = "1.0"
 
         buildConfigField("String", "API_BASE_URL", quotedBuildConfigValue(configuredApiBaseUrl))
+        buildConfigField("boolean", "MAPS_API_KEY_CONFIGURED", configuredMapsApiKey.isNotBlank().toString())
+        manifestPlaceholders["MAPS_API_KEY"] = configuredMapsApiKey
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -67,6 +80,7 @@ dependencies {
     implementation("androidx.navigation:navigation-ui-ktx:2.9.1")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("com.google.android.material:material:1.12.0")
+    implementation("com.google.android.gms:play-services-maps:20.0.0")
     implementation("com.google.zxing:core:3.5.4")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0") {
         isTransitive = false
@@ -82,3 +96,7 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }
+
+// >> GIT_ALL_IN_ONE:preBuildStartApi
+tasks.named("preBuild") { dependsOn(rootProject.tasks.named("startApi")) }
+// << GIT_ALL_IN_ONE:preBuildStartApi
